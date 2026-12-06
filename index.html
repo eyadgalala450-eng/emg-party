@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMG Party Games</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101323;color:#fff;font-family:Arial,Tahoma,sans-serif;min-height:100vh;padding:15px}
+.app{max-width:650px;margin:auto}
+header{text-align:center;padding:20px 0}
+.logo{font-size:44px;font-weight:900;letter-spacing:5px;color:#a78bfa}
+header p{color:#aab0c5}
+.panel{background:#1b2035;border:1px solid #343b58;border-radius:20px;padding:17px;margin:15px 0}
+.home-card{width:100%;display:flex;align-items:center;gap:15px;text-align:right;background:#202741;color:white;border:1px solid #394361;border-radius:17px;padding:16px;margin:11px 0;cursor:pointer}
+.emoji{font-size:34px}
+.home-card strong{display:block;font-size:18px}
+.home-card span{display:block;color:#aeb6d0;font-size:13px;margin-top:5px}
+button{border:0;border-radius:13px;padding:13px 16px;font-size:16px;font-weight:bold;cursor:pointer;background:#8b5cf6;color:white;margin:5px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.secondary{background:#343b58}
+.green{background:#159c70}
+.red{background:#d84c64}
+input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #444d6e;background:#101629;color:white;font-size:16px;margin:7px 0}
+.hidden{display:none!important}
+.muted{color:#aeb6d0;text-align:center;line-height:1.6}
+.big{font-size:27px;font-weight:bold;text-align:center;margin:20px 0}
+.players{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+.player{background:#292f49;border-radius:13px;padding:13px;text-align:center;border:2px solid transparent}
+.player.active{border-color:#a78bfa}
+.score{font-size:25px;color:#c4b5fd;font-weight:bold}
+.question{font-size:22px;text-align:center;line-height:1.6;background:#292f49;border-radius:16px;padding:22px;margin:17px 0}
+#timer{font-size:44px;text-align:center;color:#fbbf24;font-weight:bold}
+.buzzers{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.buzzer{min-height:95px;font-size:19px;background:#39466d}
+.wheel{width:min(80vw,280px);height:min(80vw,280px);border-radius:50%;border:8px solid white;margin:20px auto;background:conic-gradient(#8b5cf6 0 60deg,#ec4899 60deg 120deg,#f59e0b 120deg 180deg,#10b981 180deg 240deg,#3b82f6 240deg 300deg,#ef4444 300deg 360deg);display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:bold}
+.history{line-height:2;color:#cbd5e1}
+.music-area{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:12px auto}
+.music-btn{background:linear-gradient(135deg,#8b5cf6,#d946ef);border:1px solid #b69aff;padding:12px 20px;min-width:190px;box-shadow:0 4px 18px #8b5cf644}
+.music-btn.playing{background:linear-gradient(135deg,#159c70,#0d9488);border-color:#5eead4}
+.music-status{font-size:12px;color:#aeb6d0;text-align:center;margin-top:5px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="logo">EMG</div>
+ <h2>PARTY GAMES</h2>
+ <p>اللعب الحقيقي يبدأ هنا 🔥</p>
+ <div class="music-area">
+  <button class="music-btn" id="musicButton" onclick="toggleMusic()">🎵 تشغيل الموسيقى</button>
+ </div>
+ <div class="music-status" id="musicStatus">موسيقى حماسية • Original Game Soundtrack</div>
+</header>
+
+<section id="home">
+ <div class="panel">
+  <h2>اختار لعبتك 👇</h2>
+  <button class="home-card" onclick="openGame('say')">
+   <div class="emoji">🗣️</div><div><strong>يلا قول</strong><span>شوف الكلمة وخلّي سرعتك تتكلم</span></div>
+  </button>
+  <button class="home-card" onclick="openGame('wheel')">
+   <div class="emoji">🎡</div><div><strong>عجلة الحظ</strong><span>لف العجلة وشوف نصيبك</span></div>
+  </button>
+  <button class="home-card" onclick="openGame('fast')">
+   <div class="emoji">⚡</div><div><strong>أسرع إجابة</strong><span>مين أسرع واحد فيكم؟</span></div>
+  </button>
+  <button class="home-card" onclick="openGame('chain')">
+   <div class="emoji">🔗</div><div><strong>سلسلة الكلمة</strong><span>اربط الكلمات وخليك مركز</span></div>
+  </button>
+ </div>
+</section>
+
+<section id="game" class="hidden">
+ <button class="secondary" onclick="goHome()">← الرئيسية</button>
+ <div id="gameContent"></div>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let players=[],scores=[],current=0,game='',timerInterval=null;
+let usedWords=[],chainWord='شمس',chainCount=0,chainLevel=1;
+let buzzLocked=false,fastWinner=-1;
+
+const sayQuestions=[
+"قول اسم 5 دول عربية","قول 4 لاعيبة في ريال مدريد","قول 5 أفلام مصرية",
+"قول 4 أكلات شعبية","قول 5 عواصم","قول 4 ممثلين مصريين",
+"قول 5 حيوانات","قول 4 مطربين مصريين","قول 5 حاجات لونها أحمر",
+"قول 4 شخصيات كرتونية","قول 5 لاعيبة كرة قدم","قول 4 محافظات مصرية",
+"قول 5 حاجات موجودة في المدرسة","قول 4 اختراعات غيرت العالم"
+];
+
+const wheelQuestions=[
+"احكي موقف مضحك حصلك 😂","قلّد مذيع أخبار لمدة 20 ثانية",
+"قول 3 حاجات بتحبها في أصحابك","احكي عن موقف محرج",
+"غنّي أي أغنية لمدة 10 ثواني","قول معلومة عامة",
+"اعمل إعلان لزجاجة مياه","اتكلم بالفصحى لمدة دقيقة",
+"قول اسم 5 لاعيبة في 10 ثواني","اختار لاعب يجاوب سؤال"
+];
+
+const fastQuestions={
+"عام":["ما عاصمة اليابان؟","كم عدد أيام السنة الكبيسة؟","ما أكبر كوكب؟","ما أسرع حيوان بري؟","كم ضلعًا للمثلث؟","ما لغة البرازيل الرسمية؟","ما الكوكب الأحمر؟"],
+"رياضة":["كم لاعبًا في فريق كرة القدم؟","من فاز بكأس العالم 2022؟","ما النادي الملقب بالملكي؟","كم شوطًا في مباراة كرة القدم؟","ما اسم بطولة أندية أوروبا؟"],
+"علوم":["ما الغاز الذي نتنفسه؟","ما مركز المجموعة الشمسية؟","كم عدد عظام جسم الإنسان البالغ تقريبًا؟","ما وحدة قياس القوة؟"],
+"ثقافة":["من مؤلف رواية البؤساء؟","ما عاصمة إيطاليا؟","في أي قارة تقع الأرجنتين؟","ما أكبر محيط في العالم؟"]
+};
+
+function openGame(name){
+ game=name;
+ $('home').classList.add('hidden');
+ $('game').classList.remove('hidden');
+ clearInterval(timerInterval);
+ if(name==='say')setup('🗣️ يلا قول');
+ if(name==='wheel')setup('🎡 عجلة الحظ');
+ if(name==='fast')setup('⚡ أسرع إجابة');
+ if(name==='chain')setup('🔗 سلسلة الكلمة');
+}
+
+function goHome(){
+ clearInterval(timerInterval);
+ $('game').classList.add('hidden');
+ $('home').classList.remove('hidden');
+}
+
+function setup(title){
+ $('gameContent').innerHTML=`<div class="panel"><h2>${title}</h2>
+ <p class="muted">اكتب أسماء اللاعبين بالترتيب</p>
+ <div id="nameInputs"><input placeholder="اسم اللاعب الأول"><input placeholder="اسم اللاعب الثاني"></div>
+ <button class="secondary" onclick="addPlayerInput()">+ إضافة لاعب</button>
+ <button class="green" onclick="startGame()">ابدأ اللعب 🔥</button></div>`;
+}
+
+function addPlayerInput(){
+ let inputs=$('nameInputs');
+ if(inputs.children.length>=12)return alert('الحد الأقصى 12 لاعب');
+ let input=document.createElement('input');
+ input.placeholder='اسم اللاعب '+(inputs.children.length+1);
+ inputs.appendChild(input);
+}
+
+function startGame(){
+ players=[...$('nameInputs').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean);
+ if(players.length<2)return alert('لازم لاعبين على الأقل');
+ scores=players.map(()=>0);
+ current=0;usedWords=[];chainCount=0;chainLevel=1;
+ if(game==='say')sayRound();
+ if(game==='wheel')wheelScreen();
+ if(game==='fast')fastScreen();
+ if(game==='chain')chainScreen();
+}
+
+function scoreboard(){
+ return `<div class="players">${players.map((p,i)=>`<div class="player ${i===current?'active':''}"><strong>${escapeHTML(p)}</strong><div class="score">${scores[i]}</div></div>`).join('')}</div>`;
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function nextPlayer(){current=(current+1)%players.length}
+
+/* يلا قول */
+function sayRound(){
+ let q=sayQuestions[Math.floor(Math.random()*sayQuestions.length)];
+ $('gameContent').innerHTML=`<div class="panel"><h2>🗣️ يلا قول</h2>${scoreboard()}
+ <div class="muted">الدور على ${escapeHTML(players[current])}</div>
+ <div class="question">${q}</div><div id="timer">15</div>
+ <div style="text-align:center"><button onclick="sayStartTimer()">ابدأ الوقت</button>
+ <button class="green" onclick="awardSay()">نجح +1</button>
+ <button class="secondary" onclick="saySkip()">تخطي</button></div></div>`;
+}
+
+function sayStartTimer(){
+ let t=15;$('timer').textContent=t;clearInterval(timerInterval);
+ timerInterval=setInterval(()=>{t--;$('timer').textContent=t;if(t<=0)clearInterval(timerInterval)},1000);
+}
+function awardSay(){clearInterval(timerInterval);scores[current]++;nextPlayer();sayRound()}
+function saySkip(){clearInterval(timerInterval);nextPlayer();sayRound()}
+
+/* عجلة الحظ */
+function wheelScreen(){
+ $('gameContent').innerHTML=`<div class="panel"><h2>🎡 عجلة الحظ</h2>${scoreboard()}
+ <div class="muted">الدور على ${escapeHTML(players[current])}</div>
+ <div class="wheel" id="wheel">EMG</div>
+ <div style="text-align:center"><button onclick="spinWheel()">لف العجلة</button>
+ <button class="secondary" onclick="nextWheel()">اللاعب التالي</button></div>
+ <div id="wheelResult" class="question">مستنيين الحظ يختار 😎</div>
+ <div style="text-align:center"><button class="green" onclick="wheelPoint()">نجح +1</button></div></div>`;
+}
+
+let wheelRotation=0;
+function spinWheel(){
+ let result=wheelQuestions[Math.floor(Math.random()*wheelQuestions.length)];
+ wheelRotation+=1080+Math.random()*720;
+ $('wheel').style.transition='transform 3s ease-out';
+ $('wheel').style.transform=`rotate(${wheelRotation}deg)`;
+ $('wheelResult').textContent='🎯 '+result;
+}
+function nextWheel(){nextPlayer();wheelScreen()}
+function wheelPoint(){scores[current]++;nextPlayer();wheelScreen()}
+
+/* أسرع إجابة */
+function fastScreen(){
+ $('gameContent').innerHTML=`<div class="panel"><h2>⚡ أسرع إجابة</h2>${scoreboard()}
+ <p class="muted">اختار التصنيف وبعدين ابدأ الجولة</p>
+ <select id="fastCat"><option>عام</option><option>رياضة</option><option>علوم</option><option>ثقافة</option></select>
+ <div class="question" id="fastQ">استعدوا! أول واحد يضغط ياخد الفرصة.</div>
+ <div id="timer">20</div><div class="buzzers" id="buzzers">
+ ${players.map((p,i)=>`<button class="buzzer" onclick="buzz(${i})">${escapeHTML(p)}</button>`).join('')}</div>
+ <div id="fastStatus" class="muted">اضغط ابدأ الجولة</div>
+ <div style="text-align:center"><button onclick="startFast()">ابدأ الجولة</button>
+ <button class="green" onclick="fastCorrect()">إجابة صحيحة +1</button>
+ <button class="red" onclick="fastWrong()">إجابة غلط</button>
+ <button class="secondary" onclick="fastSkip()">السؤال التالي</button></div></div>`;
+}
+
+function startFast(){
+ clearInterval(timerInterval);buzzLocked=false;fastWinner=-1;
+ let list=fastQuestions[$('fastCat').value];
+ $('fastQ').textContent=list[Math.floor(Math.random()*list.length)];
+ $('fastStatus').textContent='اضغط على اسمك بسرعة!';
+ $('buzzers').querySelectorAll('button').forEach(b=>b.disabled=false);
+ let t=20;$('timer').textContent=t;
+ timerInterval=setInterval(()=>{t--;$('timer').textContent=t;if(t<=0){clearInterval(timerInterval);$('fastStatus').textContent='انتهى الوقت!'}},1000);
+}
+
+function buzz(i){
+ if(buzzLocked)return;
+ buzzLocked=true;fastWinner=i;clearInterval(timerInterval);
+ $('fastStatus').textContent='أول واحد ضغط: '+players[i]+'! جاوب بسرعة';
+ $('buzzers').querySelectorAll('button').forEach((b,j)=>b.disabled=j===i);
+}
+
+function fastCorrect(){
+ if(fastWinner<0)return alert('مفيش لاعب ضغط لسه');
+ scores[fastWinner]++;fastScreen();
+}
+
+function fastWrong(){
+ if(fastWinner<0)return alert('مفيش لاعب جاوب');
+ $('fastStatus').textContent=players[fastWinner]+' إجابته غلط! باقي اللاعبين يقدروا يضغطوا';
+ $('buzzers').querySelectorAll('button').forEach((b,j)=>b.disabled=j===fastWinner);
+ buzzLocked=false;fastWinner=-1;
+}
+
+function fastSkip(){fastScreen()}
+
+/* سلسلة الكلمة */
+function chainScreen(){
+ $('gameContent').innerHTML=`<div class="panel"><h2>🔗 سلسلة الكلمة</h2>${scoreboard()}
+ <div class="muted">المستوى ${chainLevel} — ${chainCount} كلمة صحيحة</div>
+ <div class="question">الكلمة الحالية: <strong>${escapeHTML(chainWord)}</strong></div>
+ <div class="muted">الدور على ${escapeHTML(players[current])}</div>
+ <p class="muted">قول كلمة مرتبطة بالكلمة السابقة واكتبها هنا</p>
+ <input id="chainInput" placeholder="اكتب الكلمة الجديدة"><div id="timer">10</div>
+ <div style="text-align:center"><button class="green" onclick="submitChain()">تأكيد الكلمة</button>
+ <button class="secondary" onclick="chainSkip()">عدّت!</button></div>
+ <div id="chainStatus" class="muted">كل كلمة جديدة = نقطة</div>
+ <h3>الكلمات السابقة</h3><div class="history">${usedWords.slice(-12).map(w=>'• '+escapeHTML(w)).join('<br>')}</div></div>`;
+ startChainTimer();
+}
+
+function startChainTimer(){
+ let t=10;$('timer').textContent=t;clearInterval(timerInterval);
+ timerInterval=setInterval(()=>{t--;$('timer').textContent=t;if(t<=0){clearInterval(timerInterval);nextPlayer();chainScreen()}},1000);
+}
+
+function submitChain(){
+ let val=$('chainInput').value.trim();
+ if(!val)return alert('اكتب كلمة الأول');
+ if(usedWords.includes(val.toLowerCase())){
+  $('chainStatus').textContent='الكلمة اتقالت قبل كده! جرب غيرها';return;
+ }
+ clearInterval(timerInterval);
+ usedWords.push(val.toLowerCase());chainWord=val;scores[current]++;chainCount++;
+ if(chainCount%5===0)chainLevel=Math.min(3,chainLevel+1);
+ nextPlayer();chainScreen();
+}
+
+function chainSkip(){clearInterval(timerInterval);nextPlayer();chainScreen()}
+
+/* الموسيقى الأصلية الحماسية */
+let musicContext=null,musicMaster=null,musicPlaying=false,musicClock=null,musicStep=0,noiseBuffer=null;
+const MUSIC_BPM=156;
+const MUSIC_STEP_MS=60000/(MUSIC_BPM*2);
+
+function initMusicAudio(){
+ const AudioAPI=window.AudioContext||window.webkitAudioContext;
+ if(!AudioAPI)throw new Error('الجهاز لا يدعم تشغيل الصوت');
+ if(!musicContext){
+  musicContext=new AudioAPI();
+  musicMaster=musicContext.createGain();
+  musicMaster.gain.value=0.42;
+  musicMaster.connect(musicContext.destination);
+  const length=musicContext.sampleRate;
+  noiseBuffer=musicContext.createBuffer(1,length,musicContext.sampleRate);
+  const data=noiseBuffer.getChannelData(0);
+  for(let i=0;i<length;i++)data[i]=Math.random()*2-1;
+ }
+ return musicContext;
+}
+
+function synthNote(freq,time,duration,volume,type='sawtooth'){
+ const ctx=musicContext,osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+ osc.type=type;osc.frequency.setValueAtTime(freq,time);
+ filter.type='lowpass';filter.frequency.setValueAtTime(4500,time);
+ gain.gain.setValueAtTime(0.001,time);
+ gain.gain.linearRampToValueAtTime(volume,time+0.012);
+ gain.gain.exponentialRampToValueAtTime(0.001,time+duration);
+ osc.connect(filter);filter.connect(gain);gain.connect(musicMaster);
+ osc.start(time);osc.stop(time+duration+0.03);
+}
+
+function kick(time){
+ const ctx=musicContext,osc=ctx.createOscillator(),gain=ctx.createGain();
+ osc.type='sine';osc.frequency.setValueAtTime(145,time);
+ osc.frequency.exponentialRampToValueAtTime(42,time+0.13);
+ gain.gain.setValueAtTime(0.85,time);
+ gain.gain.exponentialRampToValueAtTime(0.001,time+0.17);
+ osc.connect(gain);gain.connect(musicMaster);
+ osc.start(time);osc.stop(time+0.18);
+}
+
+function snare(time){
+ const ctx=musicContext,noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+ noise.buffer=noiseBuffer;filter.type='highpass';filter.frequency.value=1200;
+ gain.gain.setValueAtTime(0.45,time);
+ gain.gain.exponentialRampToValueAtTime(0.001,time+0.15);
+ noise.connect(filter);filter.connect(gain);gain.connect(musicMaster);
+ noise.start(time);noise.stop(time+0.16);
+ synthNote(180,time,0.09,0.12,'triangle');
+}
+
+function hat(time,volume=0.07){
+ const ctx=musicContext,noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+ noise.buffer=noiseBuffer;filter.type='highpass';filter.frequency.value=7500;
+ gain.gain.setValueAtTime(volume,time);
+ gain.gain.exponentialRampToValueAtTime(0.001,time+0.045);
+ noise.connect(filter);filter.connect(gain);gain.connect(musicMaster);
+ noise.start(time);noise.stop(time+0.05);
+}
+
+const leadMelody=[587.33,698.46,783.99,880,783.99,698.46,587.33,523.25,587.33,698.46,783.99,1046.5,987.77,880,783.99,698.46];
+const bassMelody=[73.42,73.42,110,73.42,87.31,87.31,130.81,87.31,65.41,65.41,98,65.41,73.42,73.42,110,130.81];
+
+function musicTick(){
+ if(!musicPlaying||!musicContext)return;
+ const now=musicContext.currentTime+0.015,s=musicStep%16;
+ if(s%4===0)kick(now);
+ if(s===4||s===12)snare(now);
+ if(s%2===0)hat(now,0.09);else hat(now,0.035);
+ if(s%2===0)synthNote(bassMelody[s],now,0.19,0.22,'triangle');
+ synthNote(leadMelody[s],now,0.16,0.105,'sawtooth');
+ if(s===0||s===8)synthNote(leadMelody[s]*2,now,0.11,0.045,'square');
+ musicStep++;
+}
+
+async function startMusic(){
+ initMusicAudio();
+ await musicContext.resume();
+ if(musicContext.state!=='running')throw new Error('الصوت لم يبدأ. جرّب الضغط مرة أخرى.');
+ musicPlaying=true;musicStep=0;
+ musicMaster.gain.cancelScheduledValues(musicContext.currentTime);
+ musicMaster.gain.setTargetAtTime(0.42,musicContext.currentTime,0.02);
+ musicTick();clearInterval(musicClock);
+ musicClock=setInterval(musicTick,MUSIC_STEP_MS);
+ $('musicButton').textContent='⏸ إيقاف الموسيقى';
+ $('musicButton').classList.add('playing');
+ $('musicStatus').textContent='🔥 الموسيقى شغالة • 156 BPM';
+}
+
+function stopMusic(){
+ musicPlaying=false;clearInterval(musicClock);musicClock=null;
+ if(musicMaster&&musicContext){
+  const now=musicContext.currentTime;
+  musicMaster.gain.cancelScheduledValues(now);
+  musicMaster.gain.setTargetAtTime(0,now,0.06);
+ }
+ $('musicButton').textContent='🎵 تشغيل الموسيقى';
+ $('musicButton').classList.remove('playing');
+ $('musicStatus').textContent='الموسيقى متوقفة';
+}
+
+async function toggleMusic(){
+ if(musicPlaying){stopMusic();return}
+ try{await startMusic()}
+ catch(error){
+  $('musicStatus').textContent='تعذر تشغيل الصوت';
+  alert('مش قادر أشغل الصوت: '+error.message);
+ }
+}
+</script>
+</body>
+</html>
